@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공모주 달력</title>
+<style>
+  :root { --ink:#1b1b1b; --sub:#555; --line:#d9d4ca; --bg:#faf7f1; --card:#fff; --good:#1d7a3e; --mid:#a06a00; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:19px/1.55 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; word-break:keep-all; }
+  main { max-width:640px; margin:0 auto; padding:16px 14px 60px; }
+  h1 { font-size:28px; margin:4px 0 2px; }
+  h2 { font-size:23px; margin:30px 0 10px; }
+  .muted { color:var(--sub); font-size:16px; }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  /* 달력 */
+  .cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .cal-head b { font-size:24px; }
+  .cal-head button { font-size:18px; padding:10px 16px; border-radius:10px; border:1px solid var(--line); background:#f0ebe1; color:var(--ink); min-width:64px; }
+  .grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
+  .dow { text-align:center; font-size:15px; color:var(--sub); padding:2px 0; }
+  .dow:first-child, .day.sun .n { color:var(--bad); }
+  .day.sat .n { color:#2453a6; }
+  .day { min-height:76px; border-radius:8px; background:#fdfcf9; border:1px solid #eee8dc; padding:2px 0 4px; position:relative; cursor:pointer; }
+  .day.out { visibility:hidden; }
+  .day.today { outline:3px solid #1b1b1b; outline-offset:-2px; }
+  .day.sel { background:#fff4d6; }
+  .n { font-size:16px; font-weight:700; padding-left:5px; }
+  .bar { height:8px; margin-top:4px; }
+  .bar.s { border-radius:4px 0 0 4px; margin-left:3px; }
+  .bar.e { border-radius:0 4px 4px 0; margin-right:3px; }
+  .bar.s.e { border-radius:4px; }
+  .lab { font-size:11px; line-height:1.1; padding:1px 3px 0; white-space:nowrap; overflow:hidden; }
+  .dots { display:flex; flex-wrap:wrap; gap:3px; padding:4px 4px 0; }
+  .dot { width:13px; height:13px; border-radius:50%; }
+  .dot.ring { background:#fff !important; border:3px solid; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:16px; margin-top:10px; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .lg-bar { width:26px; height:8px; border-radius:4px; background:#888; }
+  #dayinfo { margin-top:12px; }
+  .ev { display:flex; gap:10px; align-items:center; padding:8px 0; border-top:1px solid #eee; font-size:18px; }
+  .ev:first-child { border-top:0; }
+  .sw { width:16px; height:16px; border-radius:50%; flex:none; }
+  /* 회사 카드 */
+  .card { background:var(--card); border:1px solid var(--line); border-left:10px solid; border-radius:14px; padding:16px; margin-bottom:16px; }
+  .card h3 { font-size:24px; margin:0; }
+  .tag { display:inline-block; font-size:15px; padding:2px 10px; border-radius:20px; background:#efeae0; margin:6px 6px 0 0; }
+  .intro { margin:10px 0; }
+  table.sch { width:100%; border-collapse:collapse; font-size:18px; }
+  .sch td { padding:7px 0; border-top:1px solid #eee; vertical-align:top; }
+  .sch td:first-child { color:var(--sub); width:7.5em; }
+  .score { display:flex; align-items:center; gap:14px; margin:14px 0 6px; padding:12px; border-radius:12px; background:#f6f3ec; }
+  .big { font-size:40px; font-weight:800; line-height:1; }
+  .grade { font-size:22px; font-weight:800; }
+  .item { margin:8px 0; }
+  .item .t { display:flex; justify-content:space-between; gap:10px; font-size:17px; }
+  .meter { height:12px; background:#ece6da; border-radius:6px; overflow:hidden; margin-top:3px; }
+  .meter i { display:block; height:100%; border-radius:6px; }
+  .mood { margin-top:12px; padding:12px; border-radius:12px; border:2px solid; }
+  .mood b { font-size:20px; }
+  details { margin-top:10px; font-size:17px; }
+  summary { cursor:pointer; color:#2453a6; padding:6px 0; }
+  a { color:#2453a6; }
+  .rec { display:flex; justify-content:space-between; padding:9px 0; border-top:1px solid #eee; font-size:18px; }
+  .rec:first-child { border-top:0; }
+  .up { color:var(--bad); font-weight:700; } .down { color:#2453a6; font-weight:700; }
+  .warn { background:#fff4d6; border:1px solid #e8cf8a; border-radius:12px; padding:14px; font-size:17px; margin-top:24px; }
+  .jump { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .jump a { font-size:16px; padding:8px 12px; border-radius:20px; background:#fff; border:1px solid var(--line); text-decoration:none; color:var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>공모주 달력</h1>
+  <div class="muted" id="upd"></div>
+  <div class="jump" id="jump"></div>
+
+  <h2>달력</h2>
+  <div class="box">
+    <div class="cal-head"><button id="prev" aria-label="이전 달">◀ 이전</button><b id="ym"></b><button id="next" aria-label="다음 달">다음 ▶</button></div>
+    <div class="grid" id="grid"></div>
+    <div class="legend">
+      <span><i class="lg-bar"></i>청약하는 날 (선)</span>
+      <span><i class="dot ring" style="border-color:#888"></i>돈 돌려받는 날</span>
+      <span><i class="dot" style="background:#888"></i>상장하는 날</span>
+    </div>
+    <div id="dayinfo" class="muted">날짜를 누르면 그날 일정이 아래에 나와요.</div>
+  </div>
+
+  <h2>회사별 정보 <span class="muted" id="cnt"></span></h2>
+  <div id="cards"></div>
+
+  <h2>요즘 공모주 분위기</h2>
+  <div class="box" id="recent"></div>
+
+  <div class="warn">
+    <b>꼭 읽어주세요</b><br>
+    · 점수는 상장 전 공개된 재무 숫자로 단순 계산한 <b>참고용</b>이에요. 수익을 보장하지 않아요.<br>
+    · 일정·공모가는 바뀔 수 있어요. 청약 전에 꼭 <b>증권사 앱</b>에서 다시 확인하세요.<br>
+    · 청약하려면 해당 <b>증권사 계좌</b>가 미리 있어야 해요 (보통 청약 전날까지 만들기).<br>
+    · 자료: 38커뮤니케이션 공모주 일정, 업종 분위기는 12월 기사 요약.
+  </div>
+</main>
+<script src="data.js"></script>
+<script>
+const D = window.IPO, L = D.list;
+const COLORS = ['#c0392b','#1f6fb2','#2e8b57','#8e44ad','#d35400','#16808a','#b8860b','#c2185b','#5d6d7e','#6b8e23','#7b3f00','#0b5394'];
+L.forEach((c,i)=>c.color = COLORS[i % COLORS.length]);
+const won = n => n==null ? '-' : Math.round(n).toLocaleString('ko-KR');
+const eok = m => m==null ? '-' : (m/100 >= 1 ? Math.round(m/100).toLocaleString('ko-KR')+'억원' : m+'백만원'); // 백만원 → 억
+const W = '일월화수목금토';
+const fmt = s => { if(!s) return '아직 안 정해짐'; const d = new Date(s+'T00:00'); return `${d.getMonth()+1}월 ${d.getDate()}일 (${W[d.getDay()]})`; };
+const range = a => a.length>1 ? `${fmt(a[0])} ~ ${fmt(a[a.length-1]).replace(/^\d+월 /, m => a[0].slice(5,7)===a[a.length-1].slice(5,7) ? '' : m)}` : fmt(a[0]);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const todayS = iso(new Date());
+function days(a){ if(!a.length) return []; const out=[], d=new Date(a[0]+'T00:00'), e=new Date(a[a.length-1]+'T00:00'); while(d<=e){ out.push(iso(d)); d.setDate(d.getDate()+1);} return out; }
+L.forEach(c => c.subDays = days(c.sub));
+
+document.getElementById('upd').textContent = `자료 기준일: ${fmt(D.updated)} · 오늘: ${fmt(todayS)}`;
+document.getElementById('cnt').textContent = `(${L.length}곳)`;
+document.getElementById('jump').innerHTML = L.map(c=>`<a href="#c${c.no}" style="border-left:6px solid ${c.color}">${c.short}</a>`).join('');
+
+// 청약 선이 겹치지 않게 줄(lane) 배정
+const lanes = [];
+L.forEach(c => { let k = 0; while ((lanes[k]||[]).some(o => o.subDays.some(x => c.subDays.includes(x)) || o.subDays.at(-1) >= c.subDays[0] && o.subDays[0] <= c.subDays.at(-1))) k++; (lanes[k] = lanes[k]||[]).push(c); c.lane = k; });
+
+function eventsOn(s){
+  const ev = [];
+  L.forEach(c => {
+    if (c.subDays.includes(s)) ev.push([c, c.subDays[0]===s ? '청약 시작' : '청약 마지막 날']);
+    if (c.refund===s) ev.push([c,'청약 안 된 돈 돌려받는 날']);
+    if (c.listing===s) ev.push([c,'상장 (주식시장에서 거래 시작)']);
+  });
+  return ev;
+}
+
+let cur = (() => { const f = L.map(c=>c.sub[0]).sort()[0] || todayS; const t = todayS > f ? todayS : f; return new Date(+t.slice(0,4), +t.slice(5,7)-1, 1); })();
+function cal(){
+  const y = cur.getFullYear(), m = cur.getMonth();
+  document.getElementById('ym').textContent = `${y}년 ${m+1}월`;
+  const first = new Date(y,m,1).getDay(), last = new Date(y,m+1,0).getDate();
+  let h = [...W].map(w=>`<div class="dow">${w}</div>`).join('');
+  for (let i=0;i<first;i++) h += '<div class="day out"></div>';
+  const nLanes = lanes.length;
+  for (let d=1; d<=last; d++){
+    const s = iso(new Date(y,m,d)), wd = new Date(y,m,d).getDay();
+    let bars = '';
+    for (let k=0;k<nLanes;k++){
+      const c = lanes[k].find(c => c.subDays.includes(s));
+      if (!c) { if (lanes.slice(k).some(l=>l.some(c=>c.subDays.includes(s)))) bars += '<div class="bar"></div><div class="lab">&nbsp;</div>'; continue; }
+      const st = c.subDays[0]===s || wd===0, en = c.subDays.at(-1)===s || wd===6;
+      bars += `<div class="bar ${st?'s':''} ${en?'e':''}" style="background:${c.color}"></div><div class="lab" style="color:${c.color}">${st ? c.short : '&nbsp;'}</div>`;
+    }
+    const dots = L.filter(c=>c.refund===s).map(c=>`<i class="dot ring" style="border-color:${c.color}" title="${c.short} 환불"></i>`).join('')
+               + L.filter(c=>c.listing===s).map(c=>`<i class="dot" style="background:${c.color}" title="${c.short} 상장"></i>`).join('');
+    h += `<div class="day ${wd===0?'sun':''} ${wd===6?'sat':''} ${s===todayS?'today':''}" data-d="${s}" role="button" aria-label="${m+1}월 ${d}일"><div class="n">${d}</div>${bars}<div class="dots">${dots}</div></div>`;
+  }
+  document.getElementById('grid').innerHTML = h;
+}
+document.getElementById('grid').addEventListener('click', e => {
+  const el = e.target.closest('.day[data-d]'); if (!el) return;
+  document.querySelectorAll('.day.sel').forEach(x=>x.classList.remove('sel')); el.classList.add('sel');
+  const ev = eventsOn(el.dataset.d), box = document.getElementById('dayinfo');
+  box.className = '';
+  box.innerHTML = `<b>${fmt(el.dataset.d)}</b>` + (ev.length ? ev.map(([c,w])=>`<div class="ev"><i class="sw" style="background:${c.color}"></i><div><a href="#c${c.no}"><b>${c.short}</b></a> — ${w}</div></div>`).join('') : '<div class="ev muted">이날은 공모주 일정이 없어요.</div>');
+});
+document.getElementById('prev').onclick = () => { cur.setMonth(cur.getMonth()-1); cal(); };
+document.getElementById('next').onclick = () => { cur.setMonth(cur.getMonth()+1); cal(); };
+cal();
+
+function grade(s){ if (s==null) return ['점수 없음','#555']; if (s>=70) return ['좋은 편', 'var(--good)']; if (s>=50) return ['보통', 'var(--mid)']; return ['주의', 'var(--bad)']; }
+const MAX = {이익:30, 성장:20, 안정:20, 기관반응:30};
+const MOODC = {맑음:'var(--good)', 보통:'var(--mid)', 흐림:'var(--bad)'};
+const status = c => c.listing && c.listing <= todayS ? '상장 완료' : c.sub.at(-1) < todayS ? '청약 끝, 상장 기다리는 중' : c.sub[0] <= todayS ? '지금 청약 중' : '청약 예정';
+
+document.getElementById('cards').innerHTML = L.map(c => {
+  const [g, gc] = grade(c.score);
+  const price = c.fixed ? `<b>${won(c.fixed)}원</b> (확정)` : `${c.band.replace(/\s*원$/,'')}원 (희망 범위)`;
+  const top = c.fixed || +(c.band.split('~').pop().replace(/[^\d]/g,''));
+  const items = c.items.map(([k,p,why]) => p==='-' ? `<div class="item">${why}</div>` :
+    `<div class="item"><div class="t"><span><b>${k==='이익'?'돈을 버나':k==='성장'?'크고 있나':k==='안정'?'빚이 적나':'기관 반응'}</b> · ${why}</span><span>${p}/${MAX[k]}</span></div><div class="meter"><i style="width:${p/MAX[k]*100}%;background:${p/MAX[k]>=.66?'var(--good)':p/MAX[k]>=.4?'var(--mid)':'var(--bad)'}"></i></div></div>`).join('');
+  return `<section class="card" id="c${c.no}" style="border-left-color:${c.color}">
+    <h3>${c.name}</h3>
+    <span class="tag">${c.market}</span><span class="tag">${status(c)}</span>
+    <div class="intro">${c.intro || ''}</div>
+    <table class="sch">
+      <tr><td>청약일</td><td><b>${range(c.sub)}</b></td></tr>
+      <tr><td>돈 돌려받는 날</td><td>${fmt(c.refund)}</td></tr>
+      <tr><td>상장일</td><td><b>${fmt(c.listing)}</b></td></tr>
+      <tr><td>공모가</td><td>${price}</td></tr>
+      <tr><td>청약 증권사</td><td>${c.broker}</td></tr>
+      <tr><td>10주 넣으려면</td><td>약 ${won(top*10/2)}원 (증거금 50% 기준)</td></tr>
+    </table>
+    <div class="score"><div class="big" style="color:${gc}">${c.score ?? '-'}</div><div><div class="grade" style="color:${gc}">${g}</div><div class="muted">100점 만점 · 상장 전 재무 기준</div></div></div>
+    ${items}
+    <div class="mood" style="border-color:${MOODC[c.mood[0]]||'#aaa'}"><b>업종 분위기: <span style="color:${MOODC[c.mood[0]]||'#555'}">${c.mood[0]}</span></b><br>${c.mood[1]}<div class="muted">업종: ${c.sector}</div></div>
+    <details><summary>숫자 더 보기</summary>
+      매출 ${eok(c.rev)} · 순이익 ${eok(c.net)} · 공모금액 ${eok(c.amount)}<br>
+      ${c.inst ? `기관 경쟁률 ${won(c.inst)} : 1 · ` : ''}수요예측 ${c.demand.length ? range(c.demand) : '-'}<br>
+      <a href="${c.url}" target="_blank" rel="noopener">원본 자료 보기 (38커뮤니케이션)</a>
+    </details>
+  </section>`;
+}).join('');
+
+const R = D.recent, avg = R.length ? R.reduce((a,r)=>a+r.ret,0)/R.length : 0, ups = R.filter(r=>r.ret>0).length;
+document.getElementById('recent').innerHTML =
+  `<div style="font-size:19px;margin-bottom:8px">최근 상장한 ${R.length}곳 중 <b>${ups}곳</b>이 첫날 공모가보다 높게 시작했어요. 평균 <b class="${avg>=0?'up':'down'}">${avg>=0?'+':''}${avg.toFixed(0)}%</b>.<br><span class="muted">올해 하반기는 작년보다 공모주 시장이 차가운 편이라, 좋은 회사만 골라서 넣는 게 좋아요.</span></div>` +
+  R.map(r=>`<div class="rec"><span>${r.name} <span class="muted">${fmt(r.date)}</span></span><span>첫날 <b class="${r.ret>=0?'up':'down'}">${r.ret>=0?'+':''}${r.ret}%</b>${r.now!=null?` · 지금 <b class="${r.now>=0?'up':'down'}">${r.now>=0?'+':''}${r.now}%</b>`:''}</span></div>`).join('') +
+  '<div class="muted" style="margin-top:6px">첫날 = 상장 첫날 시작 가격이 공모가보다 얼마나 높았나, 지금 = 현재 가격 기준 (빨강=오름, 파랑=내림).</div>';
+</script>
+</body>
+</html>
