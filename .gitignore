@@ -1,2 +1,7 @@
 raw/
 *.png
+assets/
+.impeccable/
+PRODUCT.md
+DESIGN.md
+.github/

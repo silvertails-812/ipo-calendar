@@ -133,7 +133,8 @@ def intro(t):
 def main(fetch):
     lst = get(BASE + 'index.htm?o=k', os.path.join(RAW, 'k.html'), fetch)
     nw = get(BASE + 'index.htm?o=nw', os.path.join(RAW, 'nw.html'), fetch)
-    today = datetime.date.today().isoformat()
+    kst = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()  # 서버가 외국 시간이어도 한국 날짜로
+    today = kst.isoformat()
     # 신규상장 결과(최근 상장 회사 성적) -> 시장 분위기
     recent = []
     for r in re.findall(r'<tr[^>]*>(.*?)</tr>', nw, re.S):
@@ -152,7 +153,7 @@ def main(fetch):
         dm = re.search(r'(\d{4})\.(\d\d)\.\d\d~(\d\d)\.(\d\d)', r)
         if dm:  # 청약 끝난 지 25일 넘은 회사는 이미 상장했으니 건너뜀
             y = int(dm.group(1)) + (1 if dm.group(3) < dm.group(2) else 0)
-            if datetime.date(y, int(dm.group(3)), int(dm.group(4))) < datetime.date.today() - datetime.timedelta(days=25):
+            if datetime.date(y, int(dm.group(3)), int(dm.group(4))) < kst - datetime.timedelta(days=25):
                 continue
         t = get(BASE + '?o=v&no=' + no, os.path.join(RAW, f'd{no}.html'), fetch)
         cs = cells(t)

@@ -3,210 +3,336 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1e3b2f">
 <title>공모주 달력</title>
 <style>
-  :root { --ink:#1b1b1b; --sub:#555; --line:#d9d4ca; --bg:#faf7f1; --card:#fff; --good:#1d7a3e; --mid:#a06a00; --bad:#b3261e; }
+  /* 간판 글씨: 숫자·고정 제목에 쓰는 글자만 담은 Jua 일부 (fonts/jua-sub.woff2) */
+  @font-face { font-family:"Jua"; src:url("fonts/jua-sub.woff2") format("woff2"); font-display:swap; }
+  :root {
+    --board:#1e3b2f; --frame:#7a5534; --chalk:#f3f2ea; --chalk-sub:#c3d2c7; --chalk-line:rgba(243,242,234,.22);
+    --chalk-y:#f4cf55; --chalk-r:#ff9a83;
+    --paper:#eef2ee; --ink:#14261d; --sub:#45574d; --rule:#c9d4cc; --cell:#f6f8f6;
+    --good:#1b7a43; --mid:#946000; --bad:#b4321f; --link:#1d5a8f;
+    --sign:"Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:19px/1.55 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; word-break:keep-all; }
-  main { max-width:640px; margin:0 auto; padding:16px 14px 60px; }
-  h1 { font-size:28px; margin:4px 0 2px; }
-  h2 { font-size:23px; margin:30px 0 10px; }
+  html { scroll-behavior:smooth; scroll-padding-top:64px; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:19px/1.6 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; word-break:keep-all; font-variant-numeric:tabular-nums; }
+  ::selection { background:var(--chalk-y); color:var(--ink); }
+  :focus-visible { outline:3px solid #d9a400; outline-offset:3px; border-radius:4px; }
+  a { color:var(--link); text-underline-offset:3px; }
+  main { max-width:640px; margin:0 auto; padding:0 16px 64px; }
+  section { margin-top:48px; }
+  h2 { font:400 27px/1.25 var(--sign); margin:0 0 14px; }
   .muted { color:var(--sub); font-size:16px; }
-  .box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
-  /* 달력 */
-  .cal-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
-  .cal-head b { font-size:24px; }
-  .cal-head button { font-size:18px; padding:10px 16px; border-radius:10px; border:1px solid var(--line); background:#f0ebe1; color:var(--ink); min-width:64px; }
-  .grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
-  .dow { text-align:center; font-size:15px; color:var(--sub); padding:2px 0; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+  /* 위 고정 바 */
+  .top { position:sticky; top:0; z-index:5; background:var(--board); color:var(--chalk); }
+  .top-in { max-width:640px; margin:0 auto; display:flex; align-items:center; gap:4px; padding:6px 8px; }
+  .top b { font:400 21px var(--sign); margin-right:auto; padding-left:8px; }
+  .top a { color:var(--chalk-sub); text-decoration:none; font-size:17px; padding:0 12px; border-radius:10px; min-height:44px; display:inline-flex; align-items:center; }
+  .top a.on { color:var(--ink); background:var(--chalk-y); font-weight:700; }
+
+  /* 칠판: 나무 테두리 안에 분필로 쓴 할 일 */
+  .board { margin:14px -6px 0; background:var(--board); color:var(--chalk); border:8px solid var(--frame); border-radius:10px; padding:20px 18px 18px; box-shadow:0 6px 16px rgba(20,38,29,.25); }
+  .board h1 { font:400 clamp(46px, 13.5vw, 72px)/1.08 var(--sign); color:var(--chalk-y); margin:0; }
+  .say { font-size:24px; font-weight:700; line-height:1.4; margin:10px 0 0; }
+  .say a { color:var(--chalk); text-decoration:none; border-bottom:3px solid; }
+  .say small { display:block; font-size:18px; font-weight:400; color:var(--chalk-sub); }
+  .board h2 { color:var(--chalk); font-size:24px; margin:26px 0 2px; padding-top:18px; border-top:2px solid var(--chalk-line); }
+  .upd { margin-top:14px; font-size:15px; color:var(--chalk-sub); }
+  @media (prefers-reduced-motion: no-preference) {
+    .board h1 { animation:write .9s cubic-bezier(.16,1,.3,1) both; }
+    @keyframes write { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+  }
+
+  /* 표시: 모양 = 종류 (칠판 위에선 분필색, 종이 위에선 회사색) */
+  .mk { display:inline-block; flex:none; vertical-align:middle; }
+  .mk.sub { width:26px; height:9px; border-radius:5px; background:currentColor; }
+  .mk.ref { width:17px; height:17px; border-radius:50%; border:3.5px solid currentColor; }
+  .mk.lst { width:17px; height:17px; border-radius:50%; background:currentColor; }
+  .key { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:16px; margin:14px 0 0; padding-top:12px; border-top:1px solid var(--chalk-line); color:var(--chalk); }
+  .key span { display:inline-flex; align-items:center; gap:8px; }
+
+  /* 줄 목록: 날짜 칸 | 표시 칸 | 내용 — 칸 위치는 늘 같음 */
+  .row { display:grid; grid-template-columns:4.2em 32px 1fr; align-items:center; gap:8px; padding:12px 0; border-top:1px solid var(--rule); }
+  .row:first-child { border-top:0; }
+  .row .d { font:400 23px/1.1 var(--sign); }
+  .row .d small { display:block; font:15px/1.3 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color:var(--sub); margin-top:2px; }
+  .row .t { font-size:19px; line-height:1.45; }
+  .row .t a { font-weight:700; color:var(--ink); text-decoration-color:var(--rule); }
+  .board .row { border-top-color:var(--chalk-line); }
+  .board .row .d small { color:var(--chalk-sub); }
+  .board .row .t a { color:var(--chalk); text-decoration-color:var(--chalk-line); }
+  .board .mk.sub { color:var(--chalk-y); } .board .mk.lst { color:var(--chalk-r); } .board .mk.ref { color:var(--chalk); }
+  .empty { padding:14px 0; color:var(--sub); }
+  .board .empty { color:var(--chalk-sub); }
+
+  /* 달력: 줄로 나눈 칸 */
+  .cal-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+  .cal-head b { font:400 25px var(--sign); }
+  .btn { display:inline-flex; align-items:center; gap:4px; font:inherit; font-size:17px; min-height:48px; padding:0 14px; border-radius:12px; border:1.5px solid var(--board); background:transparent; color:var(--board); cursor:pointer; transition:background .15s; }
+  .btn:hover { background:#dfe8e1; }
+  .btn:active { background:var(--board); color:var(--chalk); }
+  .btn svg { width:20px; height:20px; }
+  .grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:1px; background:var(--rule); border:1px solid var(--rule); }
+  .dow { text-align:center; font-size:15px; color:var(--sub); padding:4px 0; background:var(--paper); }
   .dow:first-child, .day.sun .n { color:var(--bad); }
-  .day.sat .n { color:#2453a6; }
-  .day { min-height:76px; border-radius:8px; background:#fdfcf9; border:1px solid #eee8dc; padding:2px 0 4px; position:relative; cursor:pointer; }
-  .day.out { visibility:hidden; }
-  .day.today { outline:3px solid #1b1b1b; outline-offset:-2px; }
-  .day.sel { background:#fff4d6; }
-  .n { font-size:16px; font-weight:700; padding-left:5px; }
-  .bar { height:8px; margin-top:4px; }
-  .bar.s { border-radius:4px 0 0 4px; margin-left:3px; }
-  .bar.e { border-radius:0 4px 4px 0; margin-right:3px; }
-  .bar.s.e { border-radius:4px; }
-  .lab { font-size:11px; line-height:1.1; padding:1px 3px 0; white-space:nowrap; overflow:hidden; }
-  .dots { display:flex; flex-wrap:wrap; gap:3px; padding:4px 4px 0; }
-  .dot { width:13px; height:13px; border-radius:50%; }
-  .dot.ring { background:#fff !important; border:3px solid; }
-  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:16px; margin-top:10px; }
-  .legend span { display:inline-flex; align-items:center; gap:6px; }
-  .lg-bar { width:26px; height:8px; border-radius:4px; background:#888; }
-  #dayinfo { margin-top:12px; }
-  .ev { display:flex; gap:10px; align-items:center; padding:8px 0; border-top:1px solid #eee; font-size:18px; }
-  .ev:first-child { border-top:0; }
-  .sw { width:16px; height:16px; border-radius:50%; flex:none; }
-  /* 회사 카드 */
-  .card { background:var(--card); border:1px solid var(--line); border-left:10px solid; border-radius:14px; padding:16px; margin-bottom:16px; }
-  .card h3 { font-size:24px; margin:0; }
-  .tag { display:inline-block; font-size:15px; padding:2px 10px; border-radius:20px; background:#efeae0; margin:6px 6px 0 0; }
-  .intro { margin:10px 0; }
-  table.sch { width:100%; border-collapse:collapse; font-size:18px; }
-  .sch td { padding:7px 0; border-top:1px solid #eee; vertical-align:top; }
-  .sch td:first-child { color:var(--sub); width:7.5em; }
-  .score { display:flex; align-items:center; gap:14px; margin:14px 0 6px; padding:12px; border-radius:12px; background:#f6f3ec; }
-  .big { font-size:40px; font-weight:800; line-height:1; }
-  .grade { font-size:22px; font-weight:800; }
-  .item { margin:8px 0; }
-  .item .t { display:flex; justify-content:space-between; gap:10px; font-size:17px; }
-  .meter { height:12px; background:#ece6da; border-radius:6px; overflow:hidden; margin-top:3px; }
+  .day.sat .n { color:#2a5d9c; }
+  .day { min-height:84px; background:var(--cell); border:0; border-radius:0; padding:3px 0 5px; cursor:pointer; font:inherit; color:inherit; text-align:left; display:block; width:100%; }
+  .day:hover { background:#e6eee8; }
+  .day.out { background:var(--paper); cursor:default; }
+  .day.today { box-shadow:inset 0 0 0 3px var(--board); }
+  .day.sel { background:#fff4c9; }
+  .n { font-size:16px; font-weight:700; padding-left:5px; display:block; }
+  .bar { display:block; height:8px; margin-top:4px; }
+  .bar.s { border-radius:5px 0 0 5px; margin-left:3px; }
+  .bar.e { border-radius:0 5px 5px 0; margin-right:3px; }
+  .bar.s.e { border-radius:5px; }
+  .lab { display:block; font-size:14px; line-height:1.15; padding:1px 3px 0; white-space:nowrap; overflow:hidden; font-weight:700; letter-spacing:-.02em; }
+  .dots { display:flex; flex-wrap:wrap; gap:3px; padding:5px 4px 0; }
+  .dots .mk.ref { width:14px; height:14px; border-width:3px; background:var(--cell); }
+  .dots .mk.lst { width:14px; height:14px; }
+  #dayinfo { margin-top:16px; }
+
+  /* 회사: 상자 없이 줄로 나눈 장부 */
+  .jump { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  .jump a { display:inline-flex; align-items:center; gap:8px; min-height:44px; font-size:17px; padding:0 14px; border-radius:999px; border:1.5px solid var(--rule); color:var(--ink); text-decoration:none; }
+  .sw { width:12px; height:12px; border-radius:50%; flex:none; display:inline-block; }
+  .co { padding:26px 0 10px; border-top:3px solid var(--ink); margin-top:26px; }
+  .co h3 { display:flex; align-items:center; gap:10px; font-size:25px; line-height:1.3; margin:0; }
+  .co h3 .sw { width:16px; height:16px; }
+  .tags { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; }
+  .tag { font-size:15px; padding:2px 10px; border-radius:999px; background:#dfe7e1; }
+  .tag.live { background:var(--chalk-y); font-weight:700; }
+  .intro { margin:12px 0; }
+  dl.sch { margin:0; display:grid; grid-template-columns:6.4em 1fr; font-size:18px; }
+  .sch dt, .sch dd { margin:0; padding:9px 0; border-top:1px solid var(--rule); }
+  .sch dt { color:var(--sub); display:flex; align-items:center; gap:8px; }
+  .sch dt .mk.sub { width:18px; }
+  .score { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-top:20px; padding-top:14px; border-top:2px solid var(--ink); }
+  .score .big { font:400 46px/1 var(--sign); }
+  .score .g { font-size:21px; font-weight:800; }
+  .score .muted { flex-basis:100%; }
+  .item { padding:10px 0; border-top:1px solid var(--rule); }
+  .score + .item { border-top:0; }
+  .item .h { display:flex; justify-content:space-between; gap:12px; font-size:18px; }
+  .item .why { font-size:16px; color:var(--sub); }
+  .meter { height:12px; background:#dbe3dd; border-radius:6px; overflow:hidden; margin-top:6px; }
   .meter i { display:block; height:100%; border-radius:6px; }
-  .mood { margin-top:12px; padding:12px; border-radius:12px; border:2px solid; }
-  .mood b { font-size:20px; }
-  details { margin-top:10px; font-size:17px; }
-  summary { cursor:pointer; color:#2453a6; padding:6px 0; }
-  a { color:#2453a6; }
-  .rec { display:flex; justify-content:space-between; padding:9px 0; border-top:1px solid #eee; font-size:18px; }
-  .rec:first-child { border-top:0; }
-  .up { color:var(--bad); font-weight:700; } .down { color:#2453a6; font-weight:700; }
-  .warn { background:#fff4d6; border:1px solid #e8cf8a; border-radius:12px; padding:14px; font-size:17px; margin-top:24px; }
-  .jump { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
-  .jump a { font-size:16px; padding:8px 12px; border-radius:20px; background:#fff; border:1px solid var(--line); text-decoration:none; color:var(--ink); }
+  .mood { padding:12px 0; border-top:1px solid var(--rule); }
+  .mood b { font-size:19px; }
+  details { margin-top:6px; font-size:17px; }
+  summary { cursor:pointer; color:var(--link); min-height:48px; display:flex; align-items:center; font-size:18px; font-weight:700; }
+  details[open] > summary { margin-bottom:4px; }
+
+  .rec { display:flex; justify-content:space-between; gap:10px; padding:11px 0; border-top:1px solid var(--rule); font-size:18px; }
+  .rec.sum { display:block; border-top:0; padding-top:0; }
+  .up { color:var(--bad); font-weight:700; } .down { color:#2a5d9c; font-weight:700; }
+  .note { margin-top:48px; padding:20px 18px; border:8px solid var(--frame); border-radius:10px; background:var(--board); color:var(--chalk); font-size:17px; }
+  .note h2 { color:var(--chalk-y); font-size:24px; }
+  .note ul { margin:0; padding-left:1.1em; }
+  .note li { margin:7px 0; }
+  .note a { color:var(--chalk-y); }
 </style>
 </head>
 <body>
+<nav class="top" aria-label="구역 바로가기">
+  <div class="top-in">
+    <b>공모주 달력</b>
+    <a href="#week">할 일</a><a href="#calendar">달력</a><a href="#companies">회사</a>
+  </div>
+</nav>
 <main>
-  <h1>공모주 달력</h1>
-  <div class="muted" id="upd"></div>
-  <div class="jump" id="jump"></div>
-
-  <h2>달력</h2>
-  <div class="box">
-    <div class="cal-head"><button id="prev" aria-label="이전 달">◀ 이전</button><b id="ym"></b><button id="next" aria-label="다음 달">다음 ▶</button></div>
-    <div class="grid" id="grid"></div>
-    <div class="legend">
-      <span><i class="lg-bar"></i>청약하는 날 (선)</span>
-      <span><i class="dot ring" style="border-color:#888"></i>돈 돌려받는 날</span>
-      <span><i class="dot" style="background:#888"></i>상장하는 날</span>
+  <section class="board" id="week" data-nav="week" style="margin-top:14px" aria-label="다음에 할 일">
+    <div id="next"></div>
+    <h2>앞으로 2주</h2>
+    <div id="soon"></div>
+    <div class="key" aria-label="표시 설명">
+      <span><i class="mk sub"></i>청약하는 날</span>
+      <span><i class="mk ref"></i>돈 돌려받는 날</span>
+      <span><i class="mk lst"></i>상장하는 날</span>
     </div>
-    <div id="dayinfo" class="muted">날짜를 누르면 그날 일정이 아래에 나와요.</div>
-  </div>
+    <div class="upd" id="upd"></div>
+  </section>
 
-  <h2>회사별 정보 <span class="muted" id="cnt"></span></h2>
-  <div id="cards"></div>
+  <section id="calendar" data-nav="calendar" aria-labelledby="cal-h">
+    <h2 id="cal-h">달력</h2>
+    <div class="cal-head">
+      <button class="btn" id="prev" aria-label="이전 달"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>이전</button>
+      <b id="ym" aria-live="polite"></b>
+      <button class="btn" id="next-m" aria-label="다음 달">다음<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div id="dayinfo" class="muted">날짜를 누르면 그날 일정이 여기에 나와요.</div>
+  </section>
 
-  <h2>요즘 공모주 분위기</h2>
-  <div class="box" id="recent"></div>
+  <section id="companies" data-nav="companies" aria-labelledby="co-h">
+    <h2 id="co-h">회사별 정보 <span class="muted" id="cnt"></span></h2>
+    <div class="jump" id="jump"></div>
+    <div id="cards"></div>
+  </section>
 
-  <div class="warn">
-    <b>꼭 읽어주세요</b><br>
-    · 점수는 상장 전 공개된 재무 숫자로 단순 계산한 <b>참고용</b>이에요. 수익을 보장하지 않아요.<br>
-    · 일정·공모가는 바뀔 수 있어요. 청약 전에 꼭 <b>증권사 앱</b>에서 다시 확인하세요.<br>
-    · 청약하려면 해당 <b>증권사 계좌</b>가 미리 있어야 해요 (보통 청약 전날까지 만들기).<br>
-    · 자료: 38커뮤니케이션 공모주 일정, 업종 분위기는 12월 기사 요약.
-  </div>
+  <section data-nav="none" aria-labelledby="mk-h">
+    <h2 id="mk-h">요즘 공모주 분위기</h2>
+    <div id="recent"></div>
+    <p class="muted" style="margin:8px 0 0">첫날 = 상장 첫날 시작 가격이 공모가보다 얼마나 높았나, 지금 = 현재 가격 기준. 빨강은 오름, 파랑은 내림이에요.</p>
+  </section>
+
+  <aside class="note" aria-labelledby="note-h">
+    <h2 id="note-h">꼭 읽어주세요</h2>
+    <ul>
+      <li>점수는 상장 전 공개된 재무 숫자로 단순 계산한 <b>참고용</b>이에요. 수익을 보장하지 않아요.</li>
+      <li>일정·공모가는 바뀔 수 있어요. 청약 전에 꼭 <b>증권사 앱</b>에서 다시 확인하세요.</li>
+      <li>청약하려면 그 <b>증권사 계좌</b>가 미리 있어야 해요.</li>
+      <li>실시간 자료가 아니에요. 맨 위 칠판의 "자료 기준" 날짜에 받은 자료예요.</li>
+      <li>자료: <a href="https://www.38.co.kr/html/fund/index.htm?o=k" target="_blank" rel="noopener">38커뮤니케이션</a>, 업종 분위기는 기사 요약.</li>
+    </ul>
+  </aside>
 </main>
 <script src="data.js"></script>
 <script>
 const D = window.IPO, L = D.list;
-const COLORS = ['#c0392b','#1f6fb2','#2e8b57','#8e44ad','#d35400','#16808a','#b8860b','#c2185b','#5d6d7e','#6b8e23','#7b3f00','#0b5394'];
-L.forEach((c,i)=>c.color = COLORS[i % COLORS.length]);
+// 회사 색: 달력에서 같은 기간에 겹치는 회사를 구별하려고 회사마다 색을 줌 (종류는 모양이 알려줌)
+const COLORS = ['#c2412d','#1d64a8','#23804f','#7d3fa0','#b35300','#0f7a80','#8f6700','#b52a6a','#55606b','#557518','#7a4418','#0b4f8a'];
+L.forEach((c,i) => { c.color = COLORS[i % COLORS.length]; c.abbr = [...c.short].slice(0,3).join(''); });
 const won = n => n==null ? '-' : Math.round(n).toLocaleString('ko-KR');
-const eok = m => m==null ? '-' : (m/100 >= 1 ? Math.round(m/100).toLocaleString('ko-KR')+'억원' : m+'백만원'); // 백만원 → 억
+const eok = m => m==null ? '-' : (Math.abs(m) >= 100 ? Math.round(m/100).toLocaleString('ko-KR')+'억원' : m+'백만원');
 const W = '일월화수목금토';
-const fmt = s => { if(!s) return '아직 안 정해짐'; const d = new Date(s+'T00:00'); return `${d.getMonth()+1}월 ${d.getDate()}일 (${W[d.getDay()]})`; };
-const range = a => a.length>1 ? `${fmt(a[0])} ~ ${fmt(a[a.length-1]).replace(/^\d+월 /, m => a[0].slice(5,7)===a[a.length-1].slice(5,7) ? '' : m)}` : fmt(a[0]);
+const dt = s => new Date(s+'T00:00');
+const fmt = s => { if(!s) return '아직 안 정해짐'; const d = dt(s); return `${d.getMonth()+1}월 ${d.getDate()}일 (${W[d.getDay()]})`; };
+const range = a => a.length>1 ? `${fmt(a[0])} ~ ${a[0].slice(5,7)===a.at(-1).slice(5,7) ? fmt(a.at(-1)).replace(/^\d+월 /,'') : fmt(a.at(-1))}` : fmt(a[0]);
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const todayS = iso(new Date());
-function days(a){ if(!a.length) return []; const out=[], d=new Date(a[0]+'T00:00'), e=new Date(a[a.length-1]+'T00:00'); while(d<=e){ out.push(iso(d)); d.setDate(d.getDate()+1);} return out; }
+const diff = s => Math.round((dt(s) - dt(todayS)) / 864e5);
+function days(a){ if(!a.length) return []; const out=[], d=dt(a[0]), e=dt(a.at(-1)); while(d<=e){ out.push(iso(d)); d.setDate(d.getDate()+1);} return out; }
 L.forEach(c => c.subDays = days(c.sub));
+const $ = id => document.getElementById(id);
+const mark = (type, c, chalk) => `<i class="mk ${type}"${chalk ? '' : ` style="color:${c.color}"`} aria-hidden="true"></i>`;
 
-document.getElementById('upd').textContent = `자료 기준일: ${fmt(D.updated)} · 오늘: ${fmt(todayS)}`;
-document.getElementById('cnt').textContent = `(${L.length}곳)`;
-document.getElementById('jump').innerHTML = L.map(c=>`<a href="#c${c.no}" style="border-left:6px solid ${c.color}">${c.short}</a>`).join('');
-
-// 청약 선이 겹치지 않게 줄(lane) 배정
-const lanes = [];
-L.forEach(c => { let k = 0; while ((lanes[k]||[]).some(o => o.subDays.some(x => c.subDays.includes(x)) || o.subDays.at(-1) >= c.subDays[0] && o.subDays[0] <= c.subDays.at(-1))) k++; (lanes[k] = lanes[k]||[]).push(c); c.lane = k; });
-
-function eventsOn(s){
-  const ev = [];
-  L.forEach(c => {
-    if (c.subDays.includes(s)) ev.push([c, c.subDays[0]===s ? '청약 시작' : '청약 마지막 날']);
-    if (c.refund===s) ev.push([c,'청약 안 된 돈 돌려받는 날']);
-    if (c.listing===s) ev.push([c,'상장 (주식시장에서 거래 시작)']);
+// 모든 일정을 하루 단위 사건으로 (what = 목록용 짧은 말, verb = 칠판 문장)
+const EV = [];
+L.forEach(c => {
+  c.subDays.forEach((s,i) => {
+    const one = c.subDays.length===1, f = i===0, l = i===c.subDays.length-1;
+    EV.push({ s, c, type:'sub', what: one ? '청약하는 날' : f ? '청약 시작' : l ? '청약 마지막 날' : '청약 중',
+      verb: one ? '청약하는 날이에요' : f ? '청약을 시작해요' : l ? '청약 마지막 날이에요' : '청약하는 중이에요' });
   });
-  return ev;
-}
+  if (c.refund) EV.push({ s:c.refund, c, type:'ref', what:'돈 돌려받는 날', verb:'청약금을 돌려받아요', note:'배정 안 된 돈이 계좌로 들어와요.' });
+  if (c.listing) EV.push({ s:c.listing, c, type:'lst', what:'상장하는 날', verb:'상장해요', note:'이날부터 받은 주식을 팔 수 있어요.' });
+});
+const ORD = ['lst','sub','ref'];
+EV.sort((a,b) => a.s.localeCompare(b.s) || ORD.indexOf(a.type) - ORD.indexOf(b.type));
+const rowHtml = (e, chalk) => `<div class="row"><div class="d">${dt(e.s).getMonth()+1}/${dt(e.s).getDate()}<small>${W[dt(e.s).getDay()]}요일</small></div><div>${mark(e.type, e.c, chalk)}</div><div class="t"><a href="#c${e.c.no}">${e.c.short}</a> ${e.what}</div></div>`;
 
-let cur = (() => { const f = L.map(c=>c.sub[0]).sort()[0] || todayS; const t = todayS > f ? todayS : f; return new Date(+t.slice(0,4), +t.slice(5,7)-1, 1); })();
+// 칠판 맨 위: 오늘 이후 첫 날짜 (같은 날 여러 개면 모두)
+const future = EV.filter(e => e.s >= todayS);
+const UL = { sub:'var(--chalk-y)', lst:'var(--chalk-r)', ref:'var(--chalk)' };
+if (future.length) {
+  const s = future[0].s, n = diff(s), when = n===0 ? '오늘' : n===1 ? '내일' : `${n}일 뒤`;
+  $('next').innerHTML = `<h1>${fmt(s)}</h1>` + future.filter(e => e.s === s).map(e =>
+    `<p class="say">${when}, <a href="#c${e.c.no}" style="border-color:${UL[e.type]}">${e.c.short}</a> ${e.verb}.${e.note ? `<small>${e.note}</small>` : ''}</p>`).join('');
+} else $('next').innerHTML = '<h1>일정 없음</h1><p class="say">예정된 공모주 일정이 없어요.</p>';
+$('upd').textContent = `자료 기준 ${fmt(D.updated)}`;
+// 이번 주는 비는 날이 많아서 2주를 보여줌
+const in14 = EV.filter(e => e.s >= todayS && diff(e.s) <= 14);
+$('soon').innerHTML = in14.length ? in14.map(e => rowHtml(e, true)).join('')
+  : `<div class="empty">2주 안에는 일정이 없어요.${future.length ? ` 다음 일정은 ${fmt(future[0].s)}이에요.` : ''}</div>`;
+
+// 위 바에 지금 보는 구역 표시
+const links = [...document.querySelectorAll('.top a')];
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.hash === '#'+e.target.dataset.nav)); }), { rootMargin:'-40% 0px -55% 0px' });
+document.querySelectorAll('[data-nav]').forEach(el => io.observe(el));
+
+// 달력: 청약 선이 겹치지 않게 줄 배정, 선이 지나는 모든 날에 이름 표시
+const lanes = [];
+L.forEach(c => { let k = 0; while ((lanes[k]||[]).some(o => o.subDays.at(-1) >= c.subDays[0] && o.subDays[0] <= c.subDays.at(-1))) k++; (lanes[k] = lanes[k]||[]).push(c); });
+const start = future.length ? future[0].s : todayS;
+let cur = new Date(+start.slice(0,4), +start.slice(5,7)-1, 1);
 function cal(){
   const y = cur.getFullYear(), m = cur.getMonth();
-  document.getElementById('ym').textContent = `${y}년 ${m+1}월`;
+  $('ym').textContent = `${y}년 ${m+1}월`;
   const first = new Date(y,m,1).getDay(), last = new Date(y,m+1,0).getDate();
-  let h = [...W].map(w=>`<div class="dow">${w}</div>`).join('');
+  let h = [...W].map(w=>`<div class="dow" aria-hidden="true">${w}</div>`).join('');
   for (let i=0;i<first;i++) h += '<div class="day out"></div>';
-  const nLanes = lanes.length;
   for (let d=1; d<=last; d++){
     const s = iso(new Date(y,m,d)), wd = new Date(y,m,d).getDay();
+    const deepest = lanes.reduce((k,l,i) => l.some(c=>c.subDays.includes(s)) ? i : k, -1);
     let bars = '';
-    for (let k=0;k<nLanes;k++){
+    for (let k=0;k<=deepest;k++){
       const c = lanes[k].find(c => c.subDays.includes(s));
-      if (!c) { if (lanes.slice(k).some(l=>l.some(c=>c.subDays.includes(s)))) bars += '<div class="bar"></div><div class="lab">&nbsp;</div>'; continue; }
+      if (!c) { bars += '<span class="bar"></span><span class="lab">&nbsp;</span>'; continue; }
       const st = c.subDays[0]===s || wd===0, en = c.subDays.at(-1)===s || wd===6;
-      bars += `<div class="bar ${st?'s':''} ${en?'e':''}" style="background:${c.color}"></div><div class="lab" style="color:${c.color}">${st ? c.short : '&nbsp;'}</div>`;
+      bars += `<span class="bar ${st?'s':''} ${en?'e':''}" style="background:${c.color}"></span><span class="lab" style="color:${c.color}">${c.abbr}</span>`;
     }
-    const dots = L.filter(c=>c.refund===s).map(c=>`<i class="dot ring" style="border-color:${c.color}" title="${c.short} 환불"></i>`).join('')
-               + L.filter(c=>c.listing===s).map(c=>`<i class="dot" style="background:${c.color}" title="${c.short} 상장"></i>`).join('');
-    h += `<div class="day ${wd===0?'sun':''} ${wd===6?'sat':''} ${s===todayS?'today':''}" data-d="${s}" role="button" aria-label="${m+1}월 ${d}일"><div class="n">${d}</div>${bars}<div class="dots">${dots}</div></div>`;
+    const dots = L.filter(c=>c.refund===s).map(c=>mark('ref',c)).join('') + L.filter(c=>c.listing===s).map(c=>mark('lst',c)).join('');
+    const ev = EV.filter(e=>e.s===s);
+    h += `<button type="button" class="day ${wd===0?'sun':''} ${wd===6?'sat':''} ${s===todayS?'today':''}" data-d="${s}" aria-label="${m+1}월 ${d}일${ev.length ? ': ' + ev.map(e=>e.c.short+' '+e.what).join(', ') : ''}"><span class="n">${d}</span>${bars}<span class="dots">${dots}</span></button>`;
   }
-  document.getElementById('grid').innerHTML = h;
+  const tail = (7 - (first + last) % 7) % 7;
+  for (let i=0;i<tail;i++) h += '<div class="day out"></div>';
+  $('grid').innerHTML = h;
 }
-document.getElementById('grid').addEventListener('click', e => {
+$('grid').addEventListener('click', e => {
   const el = e.target.closest('.day[data-d]'); if (!el) return;
   document.querySelectorAll('.day.sel').forEach(x=>x.classList.remove('sel')); el.classList.add('sel');
-  const ev = eventsOn(el.dataset.d), box = document.getElementById('dayinfo');
+  const ev = EV.filter(x => x.s === el.dataset.d), box = $('dayinfo');
   box.className = '';
-  box.innerHTML = `<b>${fmt(el.dataset.d)}</b>` + (ev.length ? ev.map(([c,w])=>`<div class="ev"><i class="sw" style="background:${c.color}"></i><div><a href="#c${c.no}"><b>${c.short}</b></a> — ${w}</div></div>`).join('') : '<div class="ev muted">이날은 공모주 일정이 없어요.</div>');
+  box.innerHTML = `<b style="font-size:20px">${fmt(el.dataset.d)}</b>` + (ev.length ? `<div>${ev.map(e => rowHtml(e)).join('')}</div>` : '<div class="empty">이날은 공모주 일정이 없어요.</div>');
 });
-document.getElementById('prev').onclick = () => { cur.setMonth(cur.getMonth()-1); cal(); };
-document.getElementById('next').onclick = () => { cur.setMonth(cur.getMonth()+1); cal(); };
+$('prev').onclick = () => { cur.setMonth(cur.getMonth()-1); cal(); };
+$('next-m').onclick = () => { cur.setMonth(cur.getMonth()+1); cal(); };
 cal();
 
-function grade(s){ if (s==null) return ['점수 없음','#555']; if (s>=70) return ['좋은 편', 'var(--good)']; if (s>=50) return ['보통', 'var(--mid)']; return ['주의', 'var(--bad)']; }
+// 회사 장부
 const MAX = {이익:30, 성장:20, 안정:20, 기관반응:30};
+const NAME = {이익:'돈을 버나', 성장:'크고 있나', 안정:'빚이 적나', 기관반응:'기관 반응'};
+const lvl = r => r >= .66 ? 'var(--good)' : r >= .4 ? 'var(--mid)' : 'var(--bad)';
+const grade = s => s==null ? ['점수 없음','var(--sub)'] : s>=70 ? ['좋은 편','var(--good)'] : s>=50 ? ['보통','var(--mid)'] : ['주의','var(--bad)'];
 const MOODC = {맑음:'var(--good)', 보통:'var(--mid)', 흐림:'var(--bad)'};
-const status = c => c.listing && c.listing <= todayS ? '상장 완료' : c.sub.at(-1) < todayS ? '청약 끝, 상장 기다리는 중' : c.sub[0] <= todayS ? '지금 청약 중' : '청약 예정';
-
-document.getElementById('cards').innerHTML = L.map(c => {
-  const [g, gc] = grade(c.score);
-  const price = c.fixed ? `<b>${won(c.fixed)}원</b> (확정)` : `${c.band.replace(/\s*원$/,'')}원 (희망 범위)`;
+const ended = c => c.sub.at(-1) < todayS;
+const status = c => c.listing && c.listing <= todayS ? ['상장 완료',0] : ended(c) ? ['청약 끝, 상장 기다림',0] : c.sub[0] <= todayS ? ['지금 청약 중',1] : ['청약 예정',0];
+$('cnt').textContent = `(${L.length}곳)`;
+$('jump').innerHTML = L.map(c=>`<a href="#c${c.no}"><i class="sw" style="background:${c.color}"></i>${c.short}</a>`).join('');
+$('cards').innerHTML = L.map(c => {
+  const [g, gc] = grade(c.score), [st, live] = status(c);
   const top = c.fixed || +(c.band.split('~').pop().replace(/[^\d]/g,''));
+  const price = c.fixed ? `<b>${won(c.fixed)}원</b> (확정)` : `${c.band.replace(/\s*원$/,'')}원 (희망 범위)`;
   const items = c.items.map(([k,p,why]) => p==='-' ? `<div class="item">${why}</div>` :
-    `<div class="item"><div class="t"><span><b>${k==='이익'?'돈을 버나':k==='성장'?'크고 있나':k==='안정'?'빚이 적나':'기관 반응'}</b> · ${why}</span><span>${p}/${MAX[k]}</span></div><div class="meter"><i style="width:${p/MAX[k]*100}%;background:${p/MAX[k]>=.66?'var(--good)':p/MAX[k]>=.4?'var(--mid)':'var(--bad)'}"></i></div></div>`).join('');
-  return `<section class="card" id="c${c.no}" style="border-left-color:${c.color}">
-    <h3>${c.name}</h3>
-    <span class="tag">${c.market}</span><span class="tag">${status(c)}</span>
-    <div class="intro">${c.intro || ''}</div>
-    <table class="sch">
-      <tr><td>청약일</td><td><b>${range(c.sub)}</b></td></tr>
-      <tr><td>돈 돌려받는 날</td><td>${fmt(c.refund)}</td></tr>
-      <tr><td>상장일</td><td><b>${fmt(c.listing)}</b></td></tr>
-      <tr><td>공모가</td><td>${price}</td></tr>
-      <tr><td>청약 증권사</td><td>${c.broker}</td></tr>
-      <tr><td>10주 넣으려면</td><td>약 ${won(top*10/2)}원 (증거금 50% 기준)</td></tr>
-    </table>
-    <div class="score"><div class="big" style="color:${gc}">${c.score ?? '-'}</div><div><div class="grade" style="color:${gc}">${g}</div><div class="muted">100점 만점 · 상장 전 재무 기준</div></div></div>
+    `<div class="item"><div class="h"><b>${NAME[k]}</b><span>${p} / ${MAX[k]}점</span></div><div class="why">${why}</div><div class="meter" role="img" aria-label="${MAX[k]}점 중 ${p}점"><i style="width:${p/MAX[k]*100}%;background:${lvl(p/MAX[k])}"></i></div></div>`).join('');
+  const detail = `
+    <p class="intro">${c.intro || ''}</p>
+    <div class="score"><span class="big" style="color:${gc}">${c.score ?? '-'}</span><span class="g" style="color:${gc}">${g}</span><span class="muted">참고용 점수 · 100점 만점 · 상장 전 재무로 계산</span></div>
     ${items}
-    <div class="mood" style="border-color:${MOODC[c.mood[0]]||'#aaa'}"><b>업종 분위기: <span style="color:${MOODC[c.mood[0]]||'#555'}">${c.mood[0]}</span></b><br>${c.mood[1]}<div class="muted">업종: ${c.sector}</div></div>
+    <div class="mood"><b>업종 분위기: <span style="color:${MOODC[c.mood[0]]||'var(--sub)'}">${c.mood[0]}</span></b><br>${c.mood[1]}<div class="muted">업종: ${c.sector}</div></div>
     <details><summary>숫자 더 보기</summary>
       매출 ${eok(c.rev)} · 순이익 ${eok(c.net)} · 공모금액 ${eok(c.amount)}<br>
       ${c.inst ? `기관 경쟁률 ${won(c.inst)} : 1 · ` : ''}수요예측 ${c.demand.length ? range(c.demand) : '-'}<br>
       <a href="${c.url}" target="_blank" rel="noopener">원본 자료 보기 (38커뮤니케이션)</a>
-    </details>
-  </section>`;
+    </details>`;
+  // 청약이 끝난 회사는 상장일만 펼쳐 두고 나머지는 접어 둠
+  const sch = ended(c)
+    ? `<dt>${mark('lst',c)}상장</dt><dd><b>${fmt(c.listing)}</b></dd><dt>공모가</dt><dd>${price}</dd>`
+    : `<dt>${mark('sub',c)}청약</dt><dd><b>${range(c.sub)}</b></dd>
+       <dt>${mark('ref',c)}환불</dt><dd>${fmt(c.refund)}</dd>
+       <dt>${mark('lst',c)}상장</dt><dd><b>${fmt(c.listing)}</b></dd>
+       <dt>공모가</dt><dd>${price}</dd>
+       <dt>증권사</dt><dd>${c.broker}</dd>
+       <dt>10주 청약</dt><dd>약 ${won(top*10/2)}원 필요 (증거금 50%)</dd>`;
+  return `<article class="co" id="c${c.no}">
+    <h3><i class="sw" style="background:${c.color}"></i>${c.name}</h3>
+    <div class="tags"><span class="tag">${c.market}</span><span class="tag ${live?'live':''}">${st}</span></div>
+    <dl class="sch" style="margin-top:12px">${sch}</dl>
+    ${ended(c) ? `<details><summary>점수와 자세한 내용 보기</summary>${detail}</details>` : detail}
+  </article>`;
 }).join('');
 
+// 시장 분위기
 const R = D.recent, avg = R.length ? R.reduce((a,r)=>a+r.ret,0)/R.length : 0, ups = R.filter(r=>r.ret>0).length;
-document.getElementById('recent').innerHTML =
-  `<div style="font-size:19px;margin-bottom:8px">최근 상장한 ${R.length}곳 중 <b>${ups}곳</b>이 첫날 공모가보다 높게 시작했어요. 평균 <b class="${avg>=0?'up':'down'}">${avg>=0?'+':''}${avg.toFixed(0)}%</b>.<br><span class="muted">올해 하반기는 작년보다 공모주 시장이 차가운 편이라, 좋은 회사만 골라서 넣는 게 좋아요.</span></div>` +
-  R.map(r=>`<div class="rec"><span>${r.name} <span class="muted">${fmt(r.date)}</span></span><span>첫날 <b class="${r.ret>=0?'up':'down'}">${r.ret>=0?'+':''}${r.ret}%</b>${r.now!=null?` · 지금 <b class="${r.now>=0?'up':'down'}">${r.now>=0?'+':''}${r.now}%</b>`:''}</span></div>`).join('') +
-  '<div class="muted" style="margin-top:6px">첫날 = 상장 첫날 시작 가격이 공모가보다 얼마나 높았나, 지금 = 현재 가격 기준 (빨강=오름, 파랑=내림).</div>';
+const pct = v => `<b class="${v>=0?'up':'down'}">${v>=0?'+':''}${v}%</b>`;
+$('recent').innerHTML = `<div class="rec sum">최근 상장한 ${R.length}곳 중 <b>${ups}곳</b>이 첫날 공모가보다 높게 시작했어요. 평균 ${pct(Math.round(avg))}.</div>` +
+  R.map(r=>`<div class="rec"><span>${r.name} <span class="muted">${dt(r.date).getMonth()+1}/${dt(r.date).getDate()}</span></span><span>첫날 ${pct(r.ret)}${r.now!=null?` · 지금 ${pct(r.now)}`:''}</span></div>`).join('');
 </script>
 </body>
 </html>

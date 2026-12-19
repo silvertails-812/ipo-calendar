@@ -1,5 +1,5 @@
 window.IPO = {
- "updated": "2026-12-19",
+ "updated": "2026-12-20",
  "list": [
   {
    "no": "2353",
